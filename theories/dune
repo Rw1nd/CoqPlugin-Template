@@ -1,0 +1,6 @@
+(coq.theory
+ (name Coqplugintemplate)
+ (package coqplugintemplate)
+ (plugins coqplugintemplate.plugin)
+ (modules Loader Demo)
+)

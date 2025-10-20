@@ -1,1 +1,3 @@
-From Xxxxx Require Import Loader.
+From Coqplugintemplate Require Import Loader.
+
+Cmd (fun x => x).

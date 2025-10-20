@@ -1,9 +1,9 @@
 (library
- (name xxxxx_plugin)
- (public_name coq-xxxxx.plugin)
+ (name coqplugintemplate)
+ (public_name coqplugintemplate.plugin)
  (libraries coq-core.plugins.ltac coq-core.lib))
 
-(coq.pp (modules g_xxxxx))
+(coq.pp (modules ext_def))
 
 (env
   (dev

@@ -1,1 +1,1 @@
-Declare ML Module "coq-xxxxx.plugin".
+Declare ML Module "coqplugintemplate.plugin".

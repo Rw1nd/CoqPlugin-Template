@@ -1,4 +1,4 @@
-DECLARE PLUGIN "coq-xxxxx.plugin"
+DECLARE PLUGIN "coqplugintemplate.plugin"
 
 {
 

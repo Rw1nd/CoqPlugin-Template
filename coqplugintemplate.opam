@@ -28,4 +28,5 @@ build: [
     "@doc" {with-doc}
   ]
 ]
+substs: [ "theories/Loader.v"]
 dev-repo: "git+https://github.com/username/reponame.git"
