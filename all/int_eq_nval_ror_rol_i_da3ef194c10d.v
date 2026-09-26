@@ -1,0 +1,52 @@
+(* Source: extracted_lemmas-gpt/compcert/compcert_46_backend_NeedDomain.v
+   Target lemma: need_ror_int
+   Each candidate has a private module to avoid Loaddep name collisions. *)
+Module CoqLoad_da3ef194c10d.
+From compcert Require Import Coqlib.
+
+From compcert Require Import Maps.
+
+From compcert Require Import IntvSets.
+
+From compcert Require Import AST.
+
+From compcert Require Import Zbits.
+
+From compcert Require Import Integers.
+
+From compcert Require Import Floats.
+
+From compcert Require Import Values.
+
+From compcert Require Import Memory.
+
+From compcert Require Import Globalenvs.
+
+From compcert Require Import Events.
+
+From compcert Require Import Lattice.
+
+From compcert Require Import Registers.
+
+From compcert Require Import ValueDomain.
+
+From compcert Require Import Op.
+
+From compcert Require Import RTL.
+
+From compcert Require Import NeedDomain.
+
+Local Open Scope Z_scope.
+
+
+(* Extracted target lemma. *)
+Lemma need_ror_int:
+  forall (m amount : int),
+    NeedDomain.ror (NeedDomain.I m) amount =
+    NeedDomain.I (Int.rol m amount).
+Proof.
+  intros m amount.
+  reflexivity.
+Qed.
+
+End CoqLoad_da3ef194c10d.

@@ -1,0 +1,47 @@
+(* Source: extracted_lemmas-gpt/compcert/compcert_53_backend_Conventions.v
+   Target lemma: user_max_outgoing_2_all_registers_id
+   Each candidate has a private module to avoid Loaddep name collisions. *)
+Module CoqLoad_67788b8fcaeb.
+From compcert Require Import Coqlib.
+
+From compcert Require Import AST.
+
+From compcert Require Import Locations.
+
+From compcert Require Export Conventions.
+
+Require Import List.
+
+
+(* Extracted target lemma. *)
+Lemma user_max_outgoing_2_all_registers_id :
+  forall accu rp,
+  (forall l, In l (regs_of_rpair rp) ->
+     match l with
+     | R _ => True
+     | S _ _ _ => False
+     end) ->
+  max_outgoing_2 accu rp = accu.
+Proof.
+  intros accu rp H.
+  destruct rp as [l | l1 l2].
+  - specialize (H l (or_introl eq_refl)).
+    destruct l as [r | sl ofs ty]; simpl in *; auto; contradiction.
+  - assert (H1:
+      match l1 with
+      | R _ => True
+      | S _ _ _ => False
+      end).
+    { apply H. simpl. left. reflexivity. }
+    assert (H2:
+      match l2 with
+      | R _ => True
+      | S _ _ _ => False
+      end).
+    { apply H. simpl. right. left. reflexivity. }
+    destruct l1 as [r1 | sl1 ofs1 ty1]; simpl in *; try contradiction.
+    destruct l2 as [r2 | sl2 ofs2 ty2]; simpl in *; try contradiction.
+    reflexivity.
+Qed.
+
+End CoqLoad_67788b8fcaeb.

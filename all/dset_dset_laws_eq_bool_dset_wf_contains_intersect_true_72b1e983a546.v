@@ -1,0 +1,59 @@
+(* Source: extracted_lemmas-gpt/ExtLib/ExtLib_59_theories_Structures_Sets.v
+   Target lemma: intersect_contains_elim_l
+   Each candidate has a private module to avoid Loaddep name collisions. *)
+Module CoqLoad_72b1e983a546.
+Require Import ExtLib.Structures.Monoid.
+
+Require Import ExtLib.Structures.Sets.
+
+Lemma andb_true_iff' :
+  forall b1 b2 : bool,
+    andb b1 b2 = true <-> b1 = true /\ b2 = true.
+Proof.
+  destruct b1, b2; simpl; split; intro H; intuition congruence.
+Qed.
+
+Section DSetFacts.
+
+Context {T S : Type}.
+
+Context {eqT : T -> T -> Prop}.
+
+Context {DS : DSet S T}.
+
+Context {DSL : DSet_Laws DS eqT}.
+
+Definition Same_set (s s' : S) : Prop :=
+  forall x : T, contains x s = contains x s'.
+
+Definition Included (s s' : S) : Prop :=
+  forall x : T, contains x s = true -> contains x s' = true.
+
+Lemma intersect_contains_true_iff :
+  forall s s' x,
+    DSet_WF s ->
+    DSet_WF s' ->
+    contains x (intersect s s') = true <->
+    contains x s = true /\ contains x s' = true.
+Proof.
+  intros s s' x Hs Hs'.
+  rewrite <- (intersect_contains s s' Hs Hs' x).
+  apply andb_true_iff'.
+Qed.
+
+
+(* Extracted target lemma. *)
+Lemma intersect_contains_elim_l :
+  forall s s' x,
+    DSet_WF s ->
+    DSet_WF s' ->
+    contains x (intersect s s') = true ->
+    contains x s = true.
+Proof.
+  intros s s' x Hs Hs' Hx.
+  apply (proj1 (intersect_contains_true_iff s s' x Hs Hs')) in Hx.
+  exact (proj1 Hx).
+Qed.
+
+End DSetFacts.
+End CoqLoad_72b1e983a546.

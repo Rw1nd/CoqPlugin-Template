@@ -1,0 +1,49 @@
+(* Source: extracted_lemmas-gpt/ExtLib/ExtLib_84_theories_Data_Sum.v
+   Target lemma: sum_eq_symmetric
+   Each candidate has a private module to avoid Loaddep name collisions. *)
+Module CoqLoad_3c988eb94223.
+Require Import ExtLib.Core.RelDec.
+
+Require Import ExtLib.Tactics.Consider.
+
+Require Import ExtLib.Tactics.Injection.
+
+Definition sum_map {A B C D : Type} (f : A -> C) (g : B -> D) (x : A + B) : C + D :=
+  match x with
+  | inl a => inl (f a)
+  | inr b => inr (g b)
+  end.
+
+Section SumEq.
+
+Variables T U : Type.
+
+Variables eqT : T -> T -> Prop.
+
+Variables eqU : U -> U -> Prop.
+
+Inductive sum_eq : T + U -> T + U -> Prop :=
+  | Inl_eq : forall a b, eqT a b -> sum_eq (inl a) (inl b)
+  | Inr_eq : forall a b, eqU a b -> sum_eq (inr a) (inr b).
+
+
+(* Extracted target lemma. *)
+Lemma sum_eq_symmetric :
+  (forall a b, eqT a b -> eqT b a) ->
+  (forall a b, eqU a b -> eqU b a) ->
+  forall x y,
+    sum_eq x y ->
+    sum_eq y x.
+Proof.
+intros HT HU x y Hxy.
+destruct Hxy.
+- apply Inl_eq.
+  apply HT.
+  assumption.
+- apply Inr_eq.
+  apply HU.
+  assumption.
+Qed.
+
+End SumEq.
+End CoqLoad_3c988eb94223.

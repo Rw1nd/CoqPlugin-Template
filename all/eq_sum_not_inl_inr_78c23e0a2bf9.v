@@ -1,0 +1,80 @@
+(* Source: extracted_lemmas-gpt/ExtLib/ExtLib_44_theories_Data_Monads_EitherMonad.v
+   Target lemma: inl_not_inr
+   Each candidate has a private module to avoid Loaddep name collisions. *)
+Module CoqLoad_78c23e0a2bf9.
+Require Import ExtLib.Structures.Monads.
+
+Require Import ExtLib.Structures.Monoid.
+
+Import MonadNotation.
+
+Require Import Coq.Logic.FunctionalExtensionality.
+
+Section EitherT.
+
+Context {m : Type -> Type}.
+
+Context {T : Type}.
+
+Context {M : Monad m}.
+
+Inductive eitherT (A : Type) : Type :=
+| mkEitherT : m (sum T A) -> eitherT A.
+
+Definition unEitherT {A : Type} (x : eitherT A) : m (sum T A) :=
+  match x with
+  | mkEitherT _ u => u
+  end.
+
+Arguments mkEitherT {A} _.
+
+Arguments unEitherT {A} _.
+
+Definition retEitherT {A : Type} (a : A) : eitherT A :=
+  mkEitherT (ret (inr a)).
+
+Definition bindEitherT {A B : Type} (x : eitherT A) (k : A -> eitherT B) : eitherT B :=
+  mkEitherT
+    (bind (unEitherT x)
+       (fun v =>
+          match v with
+          | inl t => ret (inl t)
+          | inr a => unEitherT (k a)
+          end)).
+
+Definition mapEitherT {A B : Type} (f : A -> B) (x : eitherT A) : eitherT B :=
+  bindEitherT x (fun a => retEitherT (f a)).
+
+Definition apEitherT {A B : Type} (f : eitherT (A -> B)) (x : eitherT A) : eitherT B :=
+  bindEitherT f (fun g => bindEitherT x (fun a => retEitherT (g a))).
+
+Definition throwEitherT {A : Type} (t : T) : eitherT A :=
+  mkEitherT (ret (inl t)).
+
+Definition catchEitherT {A : Type} (x : eitherT A) (h : T -> eitherT A) : eitherT A :=
+  mkEitherT
+    (bind (unEitherT x)
+       (fun v =>
+          match v with
+          | inl t => unEitherT (h t)
+          | inr a => ret (inr a)
+          end)).
+
+Definition liftEitherT {A : Type} (x : m A) : eitherT A :=
+  mkEitherT (bind x (fun a => ret (inr a))).
+
+Definition composeEither {A B C : Type} (g : B -> C) (f : A -> B) (a : A) : C :=
+  g (f a).
+
+
+(* Extracted target lemma. *)
+Lemma inl_not_inr :
+  forall A (t : T) (a : A),
+    inl t <> inr a.
+Proof.
+  intros A t a H.
+  discriminate H.
+Qed.
+
+End EitherT.
+End CoqLoad_78c23e0a2bf9.

@@ -1,0 +1,111 @@
+(* Source: extracted_lemmas-gpt/ExtLib/ExtLib_32_theories_Programming_Show.v
+   Target lemma: nat_last_digit_eq_mod
+   Each candidate has a private module to avoid Loaddep name collisions. *)
+Module CoqLoad_c3aca116817f.
+From Coq Require Ascii.
+
+From Coq Require Import String.
+
+From Coq.Program Require Import Wf.
+
+From Coq Require Import BinPos.
+
+From Coq Require Import ZArith.
+
+Require Import ExtLib.Structures.Monoid.
+
+Require Import ExtLib.Structures.Reducible.
+
+Require Import ExtLib.Programming.Injection.
+
+Require Import ExtLib.Programming.Show.
+
+Require Import ExtLib.Data.Char.
+
+Require Import ExtLib.Data.String.
+
+Require Import ExtLib.Data.Fun.
+
+Require Import ExtLib.Core.RelDec.
+
+Import ShowNotation.
+
+Import Ascii.
+
+Import String.
+
+Import ShowNotation.
+
+From Coq Require Import List.
+
+From Coq Require Import Arith.
+
+From Coq Require Import Lia.
+
+Import ListNotations.
+
+Local Open Scope string_scope.
+
+Definition injection_ascii_string : Injection ascii string :=
+  fun c => String c EmptyString.
+
+Definition monoid_string : Monoid string :=
+  {| monoid_plus := String.append ; monoid_unit := EmptyString |}.
+
+Definition showScheme_string : ShowScheme string :=
+  {| show_mon := monoid_string ; show_inj := injection_ascii_string |}.
+
+Definition render_string (m : showM) : string :=
+  @runShow string showScheme_string m.
+
+Definition newline : ascii := Ascii.ascii_of_nat 10.
+
+Fixpoint render_list (ss : list showM) : string :=
+  match ss with
+  | [] => ""
+  | s :: ss' => render_string s ++ render_list ss'
+  end.
+
+Fixpoint concat_strings (ss : list string) : string :=
+  match ss with
+  | [] => ""
+  | s :: ss' => s ++ concat_strings ss'
+  end.
+
+Fixpoint indent_string_spec (ind s : string) : string :=
+  match s with
+  | EmptyString => EmptyString
+  | String a s' =>
+    if eq_dec a newline
+    then String a (ind ++ indent_string_spec ind s')
+    else String a (indent_string_spec ind s')
+  end.
+
+Definition indent_injection (ind : string) : Injection ascii string :=
+  fun a =>
+    if eq_dec a newline
+    then String a ind
+    else String a EmptyString.
+
+Program Fixpoint nat_string_spec (n : nat) {measure n} : string :=
+  if Compare_dec.le_gt_dec n 9
+  then String (Char.digit2ascii n) EmptyString
+  else
+    let n' := Nat.div n 10 in
+    nat_string_spec n' ++ String (Char.digit2ascii (n - 10 * n')) EmptyString.
+
+Next Obligation.
+  (* Termination: in the else-branch we recurse on (n / 10), and we need (n/10 < n). *)
+  apply (Nat.div_lt n 10); lia.
+Qed.
+
+
+(* Extracted target lemma. *)
+Lemma nat_last_digit_eq_mod (n : nat) :
+  n - 10 * Nat.div n 10 = Nat.modulo n 10.
+Proof.
+  pose proof (Nat.div_mod n 10 ltac:(lia)) as H.
+  lia.
+Qed.
+
+End CoqLoad_c3aca116817f.

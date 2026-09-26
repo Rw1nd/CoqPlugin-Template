@@ -1,0 +1,77 @@
+(* Source: extracted_lemmas-gpt/VFA/VFA_11_Priqueue.v
+   Target lemma: select_perm
+   Each candidate has a private module to avoid Loaddep name collisions. *)
+Module CoqLoad_0ef53d9199cc.
+From VFA Require Import Perm.
+
+Require Import Coq.Lists.List.
+
+Require Import Coq.Arith.Arith.
+
+Require Import Coq.Arith.PeanoNat.
+
+Require Import Coq.Sorting.Permutation.
+
+Require Import Lia.
+
+Import ListNotations.
+
+Definition key := nat.
+
+Definition priqueue := list key.
+
+Definition priq (p : priqueue) := True.
+
+Inductive Abs' : priqueue -> list key -> Prop :=
+| Abs_intro : forall p, Abs' p p.
+
+Definition Abs := Abs'.
+
+Definition empty : priqueue := nil.
+
+Definition insert (k : key) (p : priqueue) := k :: p.
+
+Fixpoint select (i : nat) (l : list nat) : nat * list nat :=
+  match l with
+  | nil => (i, nil)
+  | h :: t =>
+      if i >=? h
+      then let (j, l') := select i t in (j, h :: l')
+      else let (j, l') := select h t in (j, i :: l')
+  end.
+
+Definition delete_max (p : priqueue) :=
+  match p with
+  | i :: p' => Some (select i p')
+  | nil => None
+  end.
+
+Definition merge (p q : priqueue) : priqueue := p ++ q.
+
+
+(* Extracted target lemma. *)
+Lemma select_perm :
+  forall i l j l', select i l = (j, l') -> Permutation (i :: l) (j :: l').
+Proof.
+  intros i l j l' Hsel.
+  revert i j l' Hsel.
+  induction l as [|h t IH]; intros i j l' Hsel.
+  - simpl in Hsel. inversion Hsel; subst. apply Permutation_refl.
+  - simpl in Hsel. destruct (i >=? h) eqn:Hcmp.
+    + destruct (select i t) as [j0 l0] eqn:Hs.
+      pose proof (IH i j0 l0 Hs) as Hperm.
+      inversion Hsel; subst.
+      eapply perm_trans.
+      * apply perm_swap.
+      * eapply perm_trans.
+        -- apply perm_skip. exact Hperm.
+        -- apply perm_swap.
+    + destruct (select h t) as [j0 l0] eqn:Hs.
+      pose proof (IH h j0 l0 Hs) as Hperm.
+      inversion Hsel; subst.
+      eapply perm_trans.
+      * apply perm_skip. exact Hperm.
+      * apply perm_swap.
+Qed.
+
+End CoqLoad_0ef53d9199cc.

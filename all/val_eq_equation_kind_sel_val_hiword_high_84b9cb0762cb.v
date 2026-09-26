@@ -1,0 +1,215 @@
+(* Source: extracted_lemmas-gpt/compcert/compcert_30_backend_Allocproof.v
+   Target lemma: sel_val_High
+   Each candidate has a private module to avoid Loaddep name collisions. *)
+Module CoqLoad_84b9cb0762cb.
+From Coq Require Import FunInd FSets.
+
+From compcert Require Import Coqlib Ordered Maps Errors Integers Floats.
+
+From compcert Require Import AST Linking Lattice Kildall.
+
+From compcert Require Import Values Memory Globalenvs Events Smallstep.
+
+From compcert Require Archi.
+
+From compcert Require Import Op Registers RTL Locations Conventions RTLtyping LTL.
+
+From compcert Require Import Allocation.
+
+Definition wf_move (m : move) : Prop :=
+  match m with
+  | MV (S _ _ _) (S _ _ _) => False
+  | _ => True
+  end.
+
+Definition wf_moves (mv : moves) : Prop := List.Forall wf_move mv.
+
+Definition expand_move (m : move) : LTL.instruction :=
+  match m with
+  | MV (R src) (R dst) => LTL.Lop Omove (src :: nil) dst
+  | MV (S sl ofs ty) (R dst) => LTL.Lgetstack sl ofs ty dst
+  | MV (R src) (S sl ofs ty) => LTL.Lsetstack src sl ofs ty
+  | MV (S _ _ _) (S _ _ _) => LTL.Lreturn
+  | MVmakelong src1 src2 dst => LTL.Lop Omakelong (src1 :: src2 :: nil) dst
+  | MVlowlong src dst => LTL.Lop Olowlong (src :: nil) dst
+  | MVhighlong src dst => LTL.Lop Ohighlong (src :: nil) dst
+  end.
+
+Definition expand_moves (mv : moves) (k : LTL.bblock) : LTL.bblock :=
+  List.app (List.map expand_move mv) k.
+
+Inductive expand_block_shape :
+  block_shape -> RTL.instruction -> LTL.bblock -> Prop :=
+  | ebs_nop :
+      forall mv s k,
+      wf_moves mv ->
+      expand_block_shape (BSnop mv s) (RTL.Inop s)
+        (expand_moves mv (LTL.Lbranch s :: k))
+  | ebs_move :
+      forall src dst mv s k,
+      wf_moves mv ->
+      expand_block_shape (BSmove src dst mv s)
+        (RTL.Iop Omove (src :: nil) dst s)
+        (expand_moves mv (LTL.Lbranch s :: k))
+  | ebs_makelong :
+      forall src1 src2 dst mv s k,
+      wf_moves mv ->
+      Archi.splitlong = true ->
+      expand_block_shape (BSmakelong src1 src2 dst mv s)
+        (RTL.Iop Omakelong (src1 :: src2 :: nil) dst s)
+        (expand_moves mv (LTL.Lbranch s :: k))
+  | ebs_lowlong :
+      forall src dst mv s k,
+      wf_moves mv ->
+      Archi.splitlong = true ->
+      expand_block_shape (BSlowlong src dst mv s)
+        (RTL.Iop Olowlong (src :: nil) dst s)
+        (expand_moves mv (LTL.Lbranch s :: k))
+  | ebs_highlong :
+      forall src dst mv s k,
+      wf_moves mv ->
+      Archi.splitlong = true ->
+      expand_block_shape (BShighlong src dst mv s)
+        (RTL.Iop Ohighlong (src :: nil) dst s)
+        (expand_moves mv (LTL.Lbranch s :: k))
+  | ebs_op :
+      forall op args res mv1 args' res' mv2 s k,
+      wf_moves mv1 ->
+      wf_moves mv2 ->
+      expand_block_shape (BSop op args res mv1 args' res' mv2 s)
+        (RTL.Iop op args res s)
+        (expand_moves mv1
+           (LTL.Lop op args' res' :: expand_moves mv2 (LTL.Lbranch s :: k)))
+  | ebs_op_dead :
+      forall op args res mv s k,
+      wf_moves mv ->
+      expand_block_shape (BSopdead op args res mv s)
+        (RTL.Iop op args res s)
+        (expand_moves mv (LTL.Lbranch s :: k))
+  | ebs_load :
+      forall chunk addr args dst mv1 args' dst' mv2 s k,
+      wf_moves mv1 ->
+      wf_moves mv2 ->
+      expand_block_shape (BSload chunk addr args dst mv1 args' dst' mv2 s)
+        (RTL.Iload chunk addr args dst s)
+        (expand_moves mv1
+           (LTL.Lload chunk addr args' dst' :: expand_moves mv2 (LTL.Lbranch s :: k)))
+  | ebs_load2 :
+      forall addr addr2 args dst mv1 args1' dst1' mv2 args2' dst2' mv3 s k,
+      wf_moves mv1 ->
+      wf_moves mv2 ->
+      wf_moves mv3 ->
+      Archi.splitlong = true ->
+      offset_addressing addr 4 = Some addr2 ->
+      expand_block_shape
+        (BSload2 addr addr2 args dst mv1 args1' dst1' mv2 args2' dst2' mv3 s)
+        (RTL.Iload Mint64 addr args dst s)
+        (expand_moves mv1
+           (LTL.Lload Mint32 addr args1' dst1'
+            :: expand_moves mv2
+                 (LTL.Lload Mint32 addr2 args2' dst2'
+                  :: expand_moves mv3 (LTL.Lbranch s :: k))))
+  | ebs_load2_1 :
+      forall addr args dst mv1 args' dst' mv2 s k,
+      wf_moves mv1 ->
+      wf_moves mv2 ->
+      Archi.splitlong = true ->
+      expand_block_shape (BSload2_1 addr args dst mv1 args' dst' mv2 s)
+        (RTL.Iload Mint64 addr args dst s)
+        (expand_moves mv1
+           (LTL.Lload Mint32 addr args' dst' :: expand_moves mv2 (LTL.Lbranch s :: k)))
+  | ebs_load2_2 :
+      forall addr addr2 args dst mv1 args' dst' mv2 s k,
+      wf_moves mv1 ->
+      wf_moves mv2 ->
+      Archi.splitlong = true ->
+      offset_addressing addr 4 = Some addr2 ->
+      expand_block_shape (BSload2_2 addr addr2 args dst mv1 args' dst' mv2 s)
+        (RTL.Iload Mint64 addr args dst s)
+        (expand_moves mv1
+           (LTL.Lload Mint32 addr2 args' dst' :: expand_moves mv2 (LTL.Lbranch s :: k)))
+  | ebs_load_dead :
+      forall chunk addr args dst mv s k,
+      wf_moves mv ->
+      expand_block_shape (BSloaddead chunk addr args dst mv s)
+        (RTL.Iload chunk addr args dst s)
+        (expand_moves mv (LTL.Lbranch s :: k))
+  | ebs_store :
+      forall chunk addr args src mv1 args' src' s k,
+      wf_moves mv1 ->
+      expand_block_shape (BSstore chunk addr args src mv1 args' src' s)
+        (RTL.Istore chunk addr args src s)
+        (expand_moves mv1 (LTL.Lstore chunk addr args' src' :: LTL.Lbranch s :: k))
+  | ebs_store2 :
+      forall addr addr2 args src mv1 args1' src1' mv2 args2' src2' s k,
+      wf_moves mv1 ->
+      wf_moves mv2 ->
+      Archi.splitlong = true ->
+      offset_addressing addr 4 = Some addr2 ->
+      expand_block_shape
+        (BSstore2 addr addr2 args src mv1 args1' src1' mv2 args2' src2' s)
+        (RTL.Istore Mint64 addr args src s)
+        (expand_moves mv1
+           (LTL.Lstore Mint32 addr args1' src1'
+            :: expand_moves mv2
+                 (LTL.Lstore Mint32 addr2 args2' src2' :: LTL.Lbranch s :: k)))
+  | ebs_call :
+      forall sg ros args res mv1 ros' mv2 s k,
+      wf_moves mv1 ->
+      wf_moves mv2 ->
+      expand_block_shape (BScall sg ros args res mv1 ros' mv2 s)
+        (RTL.Icall sg ros args res s)
+        (expand_moves mv1
+           (LTL.Lcall sg ros' :: expand_moves mv2 (LTL.Lbranch s :: k)))
+  | ebs_tailcall :
+      forall sg ros args mv ros' k,
+      wf_moves mv ->
+      expand_block_shape (BStailcall sg ros args mv ros')
+        (RTL.Itailcall sg ros args)
+        (expand_moves mv (LTL.Ltailcall sg ros' :: k))
+  | ebs_builtin :
+      forall ef args res mv1 args' res' mv2 s k,
+      wf_moves mv1 ->
+      wf_moves mv2 ->
+      expand_block_shape (BSbuiltin ef args res mv1 args' res' mv2 s)
+        (RTL.Ibuiltin ef args res s)
+        (expand_moves mv1
+           (LTL.Lbuiltin ef args' res' :: expand_moves mv2 (LTL.Lbranch s :: k)))
+  | ebs_cond :
+      forall cond args mv args' s1 s2 k,
+      wf_moves mv ->
+      expand_block_shape (BScond cond args mv args' s1 s2)
+        (RTL.Icond cond args s1 s2)
+        (expand_moves mv (LTL.Lcond cond args' s1 s2 :: k))
+  | ebs_jumptable :
+      forall arg mv arg' tbl k,
+      wf_moves mv ->
+      expand_block_shape (BSjumptable arg mv arg' tbl)
+        (RTL.Ijumptable arg tbl)
+        (expand_moves mv (LTL.Ljumptable arg' tbl :: k))
+  | ebs_return :
+      forall optarg mv k,
+      wf_moves mv ->
+      expand_block_shape (BSreturn optarg mv) (RTL.Ireturn optarg)
+        (expand_moves mv (LTL.Lreturn :: k)).
+
+Definition match_prog (p : RTL.program) (tp : LTL.program) :=
+  match_program (fun _ f tf => transf_fundef f = OK tf) eq p tp.
+
+Definition sel_val (k : equation_kind) (v : val) : val :=
+  match k with
+  | Full => v
+  | Low => Val.loword v
+  | High => Val.hiword v
+  end.
+
+
+(* Extracted target lemma. *)
+Lemma sel_val_High :
+  forall v,
+    sel_val High v = Val.hiword v.
+Proof.
+  reflexivity.
+Qed.
+
+End CoqLoad_84b9cb0762cb.
